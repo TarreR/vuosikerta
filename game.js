@@ -320,7 +320,7 @@
     };
     const out = [];
     while (decades.size) {
-      const dec = weighted([...decades.keys()], (k) => Math.sqrt(decades.get(k).artists.size));
+      const dec = weighted([...decades.keys()], (k) => decades.get(k).artists.size);
       const d = decades.get(dec);
       const key = weighted([...d.artists.keys()], (k) => Math.sqrt(d.artists.get(k).length));
       const songs = d.artists.get(key);

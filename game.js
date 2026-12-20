@@ -1,6 +1,6 @@
 (() => {
   const ROUNDS = 5;
-  const MIN_YEAR = 1970;
+  const MIN_YEAR = 1960;
   const MAX_YEAR = new Date().getFullYear();
   const MAX_POINTS = 1000;
   const POINTS_PER_YEAR = 100; // vuosiarvaus: jokainen vuosi ohi vähentää tämän verran
@@ -40,6 +40,7 @@
   let busy = false;
   let silent = false;
   let volume = Number(localStorage.getItem("vuosikerta.volume") ?? 100);
+  let fxVolume = Number(localStorage.getItem("vuosikerta.fxvolume") ?? 100);
   let muted = false;
 
   // päivämäärät, satunnaisuus ja daily
@@ -136,10 +137,14 @@
       yt.setVolume(ytLevel);
       ytLevel > 0 ? yt.unMute() : yt.mute();
     }
-    window.SFX?.setVolume(level / 100);
+    window.SFX?.setVolume(fxVolume / 100);
     $("muteBtn").textContent = level === 0 ? "🔇" : level < 50 ? "🔉" : "🔊";
     $("volSlider").value = level;
     $("volVal").textContent = level;
+    $("mediaVol").value = level;
+    $("mediaVolVal").textContent = level;
+    $("fxVol").value = fxVolume;
+    $("fxVolVal").textContent = fxVolume;
   }
 
   function activate(song) {
@@ -218,10 +223,12 @@
   slider.max = MAX_YEAR;
   let typed = "";
   let typedTimer = 0;
+  let shownYear = 0;
 
   function setYear(y, quiet) {
     y = Math.min(MAX_YEAR, Math.max(MIN_YEAR, y));
-    const changed = Number(slider.value) !== y || yearOut.textContent !== String(y);
+    const changed = shownYear !== y || yearOut.textContent !== String(y);
+    shownYear = y;
     slider.value = y;
     renderYear(y);
     yearOut.classList.remove("typing");
@@ -240,7 +247,7 @@
     typed = "";
     clearTimeout(typedTimer);
     yearOut.classList.remove("typing");
-    renderYear(slider.value);
+    renderYear(shownYear || slider.value);
   }
   function typeDigit(d) {
     typed += d;
@@ -292,17 +299,50 @@
   // pelin kulku
   const track = (name) => window.goatcounter?.count?.({ path: name, title: name, event: true });
 
+  // arvonta: vuosikymmen, artisti, biisi
+  const artistKey = (song) => song.artist.split(/,| & | x | feat/i)[0].trim().toLowerCase();
+  function balanced(pool, rnd = Math.random) {
+    const decades = new Map();
+    for (const song of shuffle(pool, rnd)) {
+      const dec = Math.floor(song.year / 10);
+      if (!decades.has(dec)) decades.set(dec, { artists: new Map(), left: 0 });
+      const d = decades.get(dec);
+      const key = artistKey(song);
+      if (!d.artists.has(key)) d.artists.set(key, []);
+      d.artists.get(key).push(song);
+      d.left++;
+    }
+    const weighted = (keys, weight) => {
+      const w = keys.map(weight);
+      let r = rnd() * w.reduce((x, y) => x + y, 0);
+      for (let i = 0; i < keys.length; i++) if ((r -= w[i]) <= 0) return keys[i];
+      return keys[keys.length - 1];
+    };
+    const out = [];
+    while (decades.size) {
+      const dec = weighted([...decades.keys()], (k) => Math.sqrt(decades.get(k).artists.size));
+      const d = decades.get(dec);
+      const key = weighted([...d.artists.keys()], (k) => Math.sqrt(d.artists.get(k).length));
+      const songs = d.artists.get(key);
+      out.push(songs.pop());
+      if (!songs.length) d.artists.delete(key);
+      if (!--d.left) decades.delete(dec);
+    }
+    return out;
+  }
+
   function startGame(id) {
     const pool = poolFor(MODES[id]);
     if (!yt || pool.length < ROUNDS) return;
     if (id === "daily" && loadDaily().last === today()) return menu();
     track(`start-${id}`);
+    window.SFX?.demo(0);
     modeId = id;
     mode = MODES[id];
     order =
       id === "daily"
-        ? shuffle(pool.slice().sort((a, b) => (a.id < b.id ? -1 : 1)), seeded(`vuosikerta-${today()}`))
-        : shuffle(pool);
+        ? balanced(pool.slice().sort((a, b) => (a.id < b.id ? -1 : 1)), seeded(`vuosikerta-${today()}`))
+        : balanced(pool);
     pos = 0;
     round = 0;
     total = 0;
@@ -412,6 +452,18 @@
   function menu() {
     renderMenu();
     show("startView");
+  }
+
+  function quit() {
+    window.Reveal?.cancel();
+    busy = false;
+    stage.classList.remove("live");
+    clearInterval(watch);
+    yt.pauseVideo();
+    silent = false;
+    document.body.classList.remove("blurred");
+    $("roundCard").hidden = true;
+    menu();
   }
 
   // mykkä video
@@ -616,6 +668,12 @@
   $("songInput").addEventListener("blur", () => setTimeout(hideSuggest, 150));
 
   $("songForm").addEventListener("submit", submitSong);
+  $("quitBtn").addEventListener("click", quit);
+  document.addEventListener("dragstart", (e) => e.preventDefault());
+  document.addEventListener("selectstart", (e) => e.target.closest?.("input") || e.preventDefault());
+  document.querySelectorAll(".mode, #lang button, #endView button").forEach((b) =>
+    b.addEventListener("pointerenter", () => b.disabled || sfx("hover"))
+  );
   $("lang").addEventListener("click", (e) => e.target.dataset.lang && window.I18N.set(e.target.dataset.lang));
   document.addEventListener("langchange", renderMenu);
   window.I18N.apply();
@@ -676,11 +734,28 @@
     if (!muted && volume === 0) volume = 50;
     applyVolume();
   });
-  $("volSlider").addEventListener("input", (e) => {
+  const setMedia = (e) => {
     volume = Number(e.target.value);
     muted = false;
     localStorage.setItem("vuosikerta.volume", volume);
     applyVolume();
+  };
+  $("volSlider").addEventListener("input", setMedia);
+
+  // etusivun äänisäätimet
+  $("mediaVol").addEventListener("input", (e) => {
+    setMedia(e);
+    window.SFX?.demo(volume / 100);
+  });
+  let fxDemoAt = 0;
+  $("fxVol").addEventListener("input", (e) => {
+    fxVolume = Number(e.target.value);
+    localStorage.setItem("vuosikerta.fxvolume", fxVolume);
+    applyVolume();
+    if (performance.now() - fxDemoAt > 160) {
+      fxDemoAt = performance.now();
+      window.SFX?.play("ok");
+    }
   });
 
   function togglePlay() {
@@ -710,8 +785,10 @@
         if (typed) renderYear(typed.padEnd(4, "_"));
         else clearTyped();
       } else if (e.key === "Escape") clearTyped();
-      else if (e.key === "ArrowLeft" || e.key === "ArrowDown") stepYear(-1);
-      else if (e.key === "ArrowRight" || e.key === "ArrowUp") stepYear(1);
+      else if (e.key === "ArrowLeft") stepYear(-1);
+      else if (e.key === "ArrowRight") stepYear(1);
+      else if (e.key === "ArrowDown") stepYear(-5);
+      else if (e.key === "ArrowUp") stepYear(5);
       else if (e.key === "Enter") lockGuess();
       else return;
       e.preventDefault();

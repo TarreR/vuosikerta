@@ -96,6 +96,75 @@
     }, 120);
   }
 
+  var demo = null;
+  var DEMO_BASS = [110, 110, 130.81, 130.81, 87.31, 87.31, 98, 98];
+  var DEMO_LEAD = [0, 2, 4, 2, 3, 1, 2, 0];
+  function demoStep() {
+    if (!demo) return;
+    var t = ctx.currentTime + 0.03, i = demo.i++ % 8, bus = demo.bus;
+    if (i % 2 === 0) tone('sine', 150, t, 0.16, 0.9, { to: 50, out: bus });
+    else noise(7000, t, 0.04, 0.25, { type: 'highpass', out: bus });
+    tone('sawtooth', DEMO_BASS[i], t, 0.2, 0.35, { lp: 500, out: bus });
+    tone('triangle', penta(C5 / 2, DEMO_LEAD[i]), t, 0.22, 0.4, { out: bus });
+  }
+  function stopDemo() {
+    var d = demo;
+    if (!d) return;
+    demo = null;
+    clearInterval(d.step);
+    clearTimeout(d.stop);
+    d.bus.gain.setTargetAtTime(0, ctx.currentTime, 0.04);
+    setTimeout(function () { try { d.bus.disconnect(); } catch (e) {} }, 400);
+  }
+
+  function tapWave(sr, k, hard) {
+    var len = Math.floor(sr * 0.06), d = new Float32Array(len), TAU = 2 * Math.PI, parts = [], i, j;
+    function part(f, tau, amp) {
+      parts.push([TAU * f / sr, Math.exp(-1 / (tau * sr)), amp * (Math.random() < 0.5 ? -1 : 1)]);
+    }
+    part((70 + Math.random() * 45) * k, 0.011, 0.34);
+    for (j = 0; j < 2; j++) part((120 + Math.random() * 180) * k, 0.006, 0.34);
+    for (j = 0; j < 3; j++) part((300 + Math.random() * 500) * k, 0.004, 0.2 * hard);
+    for (j = 0; j < 3; j++) part(800 + Math.random() * 1700, 0.0018, 0.11 * hard);
+    for (j = 0; j < 3; j++) part((110 + Math.random() * 200) * k, 0.014, 0.19);
+    for (j = 0; j < 3; j++) part(320 + Math.random() * 600, 0.01, 0.08 * hard);
+    for (j = 0; j < 2; j++) part(900 + Math.random() * 1000, 0.008, 0.04 * hard);
+    for (i = 0; i < len; i++) {
+      var t = i / sr, w1 = TAU * 58 * k * t, w2 = TAU * 144 * k * t, w3 = TAU * 400 * t;
+      var y = Math.exp(-t / 0.0095) * (0.633 * Math.cos(w1) - 0.251 * Math.sin(w1)) +
+        Math.exp(-t / 0.00662) * (0.375 * Math.cos(w2) + 0.056 * Math.sin(w2)) -
+        Math.exp(-t / 0.0003) * (Math.cos(w3) + 1.264 * Math.sin(w3));
+      for (j = 0; j < parts.length; j++) {
+        y += parts[j][2] * Math.sin(parts[j][0] * i);
+        parts[j][2] *= parts[j][1];
+      }
+      d[i] = y * Math.min(1, (len - i) / (sr * 0.005));
+    }
+    return d;
+  }
+
+  function fingerTap(t, lvl, pan) {
+    var k = Math.pow(2, (Math.random() * 2 - 1) * 1.5 / 12);
+    var wave = tapWave(ctx.sampleRate, k, 0.7 + Math.random() * 0.6);
+    var buf = ctx.createBuffer(1, wave.length, ctx.sampleRate);
+    var peak = 0, i;
+    for (i = 0; i < wave.length; i++) peak = Math.max(peak, Math.abs(wave[i]));
+    for (i = 0; i < wave.length; i++) wave[i] /= peak;
+    buf.getChannelData(0).set(wave);
+    var src = ctx.createBufferSource(), g = ctx.createGain(), out = g;
+    src.buffer = buf;
+    g.gain.value = 1.4 * lvl;
+    src.connect(g);
+    if (ctx.createStereoPanner) {
+      out = ctx.createStereoPanner();
+      out.pan.value = pan;
+      g.connect(out);
+    }
+    out.connect(master);
+    src.onended = function () { try { src.disconnect(); g.disconnect(); out.disconnect(); } catch (e) {} };
+    src.start(t);
+  }
+
   var sounds = {
     lock: function (t) {
       streak = 0;
@@ -108,7 +177,16 @@
       var ms = nowMs();
       if (ms - lastTick < 30) return;
       lastTick = ms;
-      tone('triangle', 1500, t, 0.022, 0.13, { to: 1100, a: 0.002 });
+      tone('sine', 620, t, 0.1, 0.3, { to: 780, glide: 0.05, a: 0.01 });
+      tone('triangle', 1240, t, 0.05, 0.04, { a: 0.008 });
+    },
+
+    hover: function (t) {
+      var ms = nowMs();
+      if (ms - lastTick < 60) return;
+      lastTick = ms;
+      var side = Math.random() < 0.5 ? -1 : 1;
+      fingerTap(t, 0.7 + Math.random() * 0.3, side * (0.15 + Math.random() * 0.45));
     },
 
     flipHit: function (t) {
@@ -201,8 +279,25 @@
         if (!Object.prototype.hasOwnProperty.call(sounds, name)) return;
         if (name === 'tenseStop' && !ctx) return;
         if (!ensure()) return;
+        if ((name === 'tick' || name === 'hover') && ctx.state !== 'running') return;
         sounds[name](ctx.currentTime + 0.005);
       } catch (e) {  }
+    },
+    demo: function (v) {
+      try {
+        v = Math.min(1, Math.max(0, Number(v) || 0));
+        if (!v || !ensure()) return stopDemo();
+        if (!demo) {
+          var bus = ctx.createGain();
+          bus.gain.value = 0;
+          bus.connect(ctx.destination);
+          demo = { bus: bus, i: 0, step: setInterval(demoStep, 250) };
+          demoStep();
+        }
+        demo.bus.gain.setTargetAtTime(0.5 * v, ctx.currentTime, 0.03);
+        clearTimeout(demo.stop);
+        demo.stop = setTimeout(stopDemo, 1500);
+      } catch (e) {}
     },
     setVolume: function (v) {
       v = Number(v);

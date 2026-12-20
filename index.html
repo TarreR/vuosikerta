@@ -21,6 +21,7 @@
   <div id="bgtext" aria-hidden="true"></div>
 
   <header id="hud" hidden>
+    <button id="quitBtn" class="ghost" type="button" data-t-title="quit" data-t-aria="quit">✕</button>
     <div id="hudScore" data-t-title="scoreTitle"></div>
     <div class="vol">
       <button id="muteBtn" class="ghost" data-t-title="volume" aria-expanded="false">🔊</button>
@@ -51,6 +52,10 @@
       <div class="modes">
         <button class="mode" data-mode="video" disabled><b data-t="videoName"></b><small data-t="videoInfo"></small></button>
       </div>
+    </div>
+    <div class="mix">
+      <label><span data-t="volMedia"></span><input id="mediaVol" type="range" min="0" max="100" step="1" value="100"><output id="mediaVolVal">100</output></label>
+      <label><span data-t="volFx"></span><input id="fxVol" type="range" min="0" max="100" step="1" value="100"><output id="fxVolVal">100</output></label>
     </div>
   </section>
 
@@ -112,6 +117,8 @@
   <script src="songs.js"></script>
   <script src="songs-fi.js"></script>
   <script src="songs-wd.js"></script>
+  <script src="songs-yt.js"></script>
+  <script src="songs-dg.js"></script>
   <script src="songs-index.js"></script>
   <script src="sfx.js"></script>
   <script src="fx.js"></script>

@@ -221,7 +221,6 @@
   slider.min = MIN_YEAR;
   slider.max = MAX_YEAR;
   let typed = "";
-  let typedTimer = 0;
   let shownYear = 0;
 
   function setYear(y, quiet) {
@@ -244,14 +243,12 @@
   };
   function clearTyped() {
     typed = "";
-    clearTimeout(typedTimer);
     yearOut.classList.remove("typing");
     renderYear(shownYear || slider.value);
   }
   function typeDigit(d) {
     typed += d;
     sfx("tick");
-    clearTimeout(typedTimer);
     if (typed.length === 4) {
       const y = Number(typed);
       typed = "";
@@ -260,7 +257,6 @@
     }
     renderYear(typed.padEnd(4, "_"));
     yearOut.classList.add("typing");
-    typedTimer = setTimeout(clearTyped, 4000);
   }
 
   // yläpalkki, pallot ja välikortti
@@ -384,8 +380,13 @@
 
   async function lockGuess() {
     if (busy || !visible("guessView")) return;
+    if (typed) {
+      yearOut.classList.remove("bump");
+      void yearOut.offsetWidth;
+      yearOut.classList.add("bump");
+      return;
+    }
     busy = true;
-    clearTyped();
     sfx("lock");
     const song = current;
     const guess = Number(slider.value);

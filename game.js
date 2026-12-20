@@ -669,6 +669,8 @@
 
   $("songForm").addEventListener("submit", submitSong);
   $("quitBtn").addEventListener("click", quit);
+  const touch = window.matchMedia("(pointer: coarse)");
+  yearOut.addEventListener("click", () => touch.matches && lockGuess());
   document.addEventListener("dragstart", (e) => e.preventDefault());
   document.addEventListener("selectstart", (e) => e.target.closest?.("input") || e.preventDefault());
   document.querySelectorAll(".mode, #lang button, #endView button").forEach((b) =>

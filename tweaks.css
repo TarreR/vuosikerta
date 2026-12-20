@@ -377,3 +377,11 @@ body.idle #bgtext { display: flex; flex-direction: column; justify-content: spac
 html, body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 input[type="text"], input[type="search"], #songInput { -webkit-user-select: text; user-select: text; }
 img, a, svg, iframe { -webkit-user-drag: none; }
+
+#tapHint { display: none; }
+@media (pointer: coarse) {
+  #tapHint { display: block; margin-top: 6px; font-family: var(--retro); font-size: 17px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); text-align: center; }
+  #yearOut { cursor: pointer; }
+  #yearOut:active { transform: scale(.96); }
+}
+body:has(#resultView:not([hidden])) #loader { display: none; }

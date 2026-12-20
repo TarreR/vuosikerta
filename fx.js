@@ -42,6 +42,7 @@
     st.cv?.remove();
     st.cv = null;
     if (st.onKey) document.removeEventListener("keydown", st.onKey);
+    st.unskip?.();
     if (st.tense) sfx("tenseStop");
     st.root.classList.remove("rv-tense");
   }
@@ -160,7 +161,7 @@
   function run(opts) {
     cancel();
     const root = opts.root;
-    const st = { root, timers: new Set(), raf: 0, countRaf: 0, cv: null, parts: [], onKey: null, tense: false, ready: false };
+    const st = { root, timers: new Set(), raf: 0, countRaf: 0, cv: null, parts: [], onKey: null, tense: false, ready: false, skip: false, waiters: new Set(), unskip: null };
     active = st;
     return new Promise((resolve) => {
       play(st, opts, resolve).catch((err) => {
@@ -177,7 +178,30 @@
       const id = setTimeout(() => { st.timers.delete(id); if (st === active) fn(); }, ms * k);
       st.timers.add(id);
     };
-    const wait = (ms) => new Promise((res) => later(ms, res));
+    const wait = (ms) => st.skip ? Promise.resolve() : new Promise((res) => {
+      const done = () => { st.waiters.delete(done); res(); };
+      st.waiters.add(done);
+      later(ms, done);
+    });
+
+    const t0 = performance.now();
+    const skip = () => {
+      if (st !== active || st.skip || performance.now() - t0 < 250) return;
+      st.skip = true;
+      [...st.waiters].forEach((fn) => fn());
+    };
+    const skipKey = (e) => {
+      if (e.key !== "Enter" || e.repeat) return;
+      e.preventDefault();
+      skip();
+    };
+    document.addEventListener("keydown", skipKey);
+    root.addEventListener("click", skip);
+    st.unskip = () => {
+      document.removeEventListener("keydown", skipKey);
+      root.removeEventListener("click", skip);
+      st.unskip = null;
+    };
 
     const g = digits(guess), y = digits(year);
     if (!Number.isFinite(diff)) diff = Math.abs(guess - year);
@@ -235,7 +259,7 @@
 
     const flip = (tile, hit) => {
       tile.classList.add("rv-flipped", hit ? "rv-hit" : "rv-miss");
-      later(T.face, () => sfx(hit ? "flipHit" : "flipMiss"));
+      if (!st.skip) later(T.face, () => sfx(hit ? "flipHit" : "flipMiss"));
     };
 
     const suspense = async (tile) => {
@@ -272,7 +296,7 @@
       const hit = g[i] === y[i];
       if (i === 3 && streak) {
         await wait(T.preTense);
-        await suspense(tiles[i]);
+        if (!st.skip) await suspense(tiles[i]);
       } else if (i > 0) {
         await wait(streak ? T.flipSlow : T.flipFast);
       }
@@ -280,6 +304,8 @@
       streak = streak && hit;
     }
     await wait(T.settle);
+    st.unskip?.();
+    const fast = st.skip;
 
     const finish = () => {
       if (st !== active) return;
@@ -316,14 +342,14 @@
     }
 
     later(T.btnFocus, () => btn.focus({ preventScroll: true }));
-    later(tier === "perfect" ? T.countDelay + 150 : T.countDelay, () => {
+    later(fast ? 0 : tier === "perfect" ? T.countDelay + 150 : T.countDelay, () => {
       try { onScore?.(); } catch (err) { console.error(err); }
-      if (points > 0) sfx("count");
+      if (points > 0 && !fast) sfx("count");
       const done = () => { pts.textContent = `+${points} p`; pts.classList.add("rv-done"); st.ready = true; };
-      if (calm || points === 0) return done();
-      const t0 = performance.now();
+      if (calm || fast || points === 0) return done();
+      const c0 = performance.now();
       const tick = (now) => {
-        const p = Math.min(1, (now - t0) / T.count);
+        const p = Math.min(1, (now - c0) / T.count);
         if (p >= 1) return done();
         pts.textContent = `+${Math.round(points * (1 - Math.pow(1 - p, 3)))} p`;
         st.countRaf = requestAnimationFrame(tick);

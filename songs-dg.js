@@ -147,7 +147,6 @@ window.SONGS.push(
   { pack: "suomi", id: "3l-JvIWJA8k", artist: "Eppu Normaali", title: "Teen Sinusta Muusia", year: 1978 },
   { pack: "suomi", id: "ayh4_oH4CR0", artist: "Esa Pakarinen", title: "Vaasan Junassa", year: 1978 },
   { pack: "suomi", id: "9StISIblBuI", artist: "Juice Leskinen Slam", title: "Minea", year: 1978 },
-  { pack: "suomi", id: "MgvtKk83wsQ", artist: "Kake Singers", title: "Me Halutaan Olla Neekereitä", year: 1978 },
   { pack: "suomi", id: "sNn-6vzgTYM", artist: "Kontra", title: "Jerry Cotton", year: 1978 },
   { pack: "suomi", id: "9DBYtXOfY74", artist: "Leevi And The Leavings", title: "Elämänmeno", year: 1978 },
   { pack: "suomi", id: "vkjggzskQS4", artist: "Leevi And The Leavings", title: "Rakas Annika...", year: 1978 },

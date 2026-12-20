@@ -290,10 +290,13 @@
   }
 
   // pelin kulku
+  const track = (name) => window.goatcounter?.count?.({ path: name, title: name, event: true });
+
   function startGame(id) {
     const pool = poolFor(MODES[id]);
     if (!yt || pool.length < ROUNDS) return;
     if (id === "daily" && loadDaily().last === today()) return menu();
+    track(`start-${id}`);
     modeId = id;
     mode = MODES[id];
     order =
@@ -358,6 +361,7 @@
   }
 
   function endGame() {
+    track(`done-${modeId}`);
     stage.classList.remove("live");
     clearInterval(watch);
     yt.pauseVideo();
@@ -615,6 +619,17 @@
   $("lang").addEventListener("click", (e) => e.target.dataset.lang && window.I18N.set(e.target.dataset.lang));
   document.addEventListener("langchange", renderMenu);
   window.I18N.apply();
+
+  // taustan liukuvat tekstirivit
+  const phrase = "NOT VIBE CODED \u00b7 ";
+  for (let i = 0; i < 22; i++) {
+    const row = document.createElement("div");
+    row.textContent = phrase.repeat(24);
+    row.style.animationDuration = `${70 + ((i * 37) % 80)}s`;
+    row.style.animationDelay = `${-((i * 13) % 60)}s`;
+    if (i % 2) row.style.animationDirection = "reverse";
+    $("bgtext").append(row);
+  }
   $("songNext").addEventListener("click", nextRound);
 
   // tapahtumat

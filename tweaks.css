@@ -331,3 +331,26 @@ body:has(#startView:not([hidden])) #loader, body:has(#endView:not([hidden])) #lo
 
 .mode.done[data-mode="daily"] small { display: none; }
 .mode.done[data-mode="daily"] b { grid-area: 1 / 1 / 3 / 2; }
+
+body.idle #shade {
+  background:
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, .022) 0 1px, transparent 1px 3px),
+    radial-gradient(ellipse 120% 90% at 50% 45%, transparent 40%, rgba(0, 0, 0, .7) 100%),
+    #09090f !important;
+  animation: none !important;
+}
+#bgtext { display: none; position: fixed; inset: -30% -40%; pointer-events: none; transform: rotate(-9deg); overflow: hidden; }
+body.idle #bgtext { display: flex; flex-direction: column; justify-content: space-between; }
+#bgtext div {
+  width: max-content; white-space: nowrap;
+  font-family: var(--retro); font-size: 26px; line-height: 1; letter-spacing: .3em;
+  color: rgba(255, 255, 255, .055);
+  animation: bg-drift 100s linear infinite;
+}
+#bgtext div:nth-child(3n) { font-size: 18px; color: rgba(255, 255, 255, .04); }
+#bgtext div:nth-child(5n) { font-size: 40px; color: rgba(255, 255, 255, .035); }
+@keyframes bg-drift { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+@media (prefers-reduced-motion: reduce) { #bgtext div { animation: none; } }
+#bgtext div { color: rgba(255, 255, 255, .035); }
+#bgtext div:nth-child(3n) { color: rgba(255, 255, 255, .026); }
+#bgtext div:nth-child(5n) { color: rgba(255, 255, 255, .022); }

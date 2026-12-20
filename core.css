@@ -1,0 +1,15 @@
+#stage { position: fixed; inset: 0; overflow: hidden; background: #000; }
+#stage .pl { position: absolute; inset: 0; opacity: 0; transition: opacity .45s ease; }
+#stage .pl.live { opacity: 1; }
+#stage iframe {
+  position: absolute; left: 50%; top: 50%;
+
+  width: max(100vw * 1.5, 177.78vh * 1.5);
+  height: max(100vh * 1.5, 56.25vw * 1.5);
+  transform: translate(-50%, -50%);
+  border: 0; pointer-events: none;
+}
+[hidden] { display: none !important; }
+
+#stage .pl { transition: opacity .45s ease, filter .8s ease, transform .8s ease; }
+body.blurred #stage .pl { filter: blur(var(--blur, 18px)); transform: scale(var(--zoom, 1.7)); }

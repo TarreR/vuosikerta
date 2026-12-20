@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vuosikerta – arvaa musiikkivideon vuosi</title>
+<link rel="stylesheet" href="core.css">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="fx.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=VT323&display=swap">
+<link rel="stylesheet" href="tweaks.css">
+</head>
+<body>
+  <div id="stage" aria-hidden="true">
+    <div class="pl"><div id="player"></div></div>
+    <div id="loader"></div>
+  </div>
+  <div id="shade"></div>
+
+  <header id="hud" hidden>
+    <div id="hudScore" data-t-title="scoreTitle"></div>
+    <div class="vol">
+      <button id="muteBtn" class="ghost" data-t-title="volume" aria-expanded="false">🔊</button>
+      <div id="volPop" class="vol-pop" hidden>
+        <input id="volSlider" type="range" min="0" max="100" step="1" value="100" data-t-aria="volume">
+        <span id="volVal">100</span>
+      </div>
+    </div>
+  </header>
+
+  <div id="streak" data-t-title="streakTitle">🔥 <b id="streakNum">0</b> <small data-t="streak"></small></div>
+  <div id="lang" role="group" aria-label="Language">
+    <button type="button" data-lang="fi">FI</button>
+    <button type="button" data-lang="en">EN</button>
+  </div>
+  <section id="startView" class="center">
+    <h1>VUOSIKERTA</h1>
+    <div class="group">
+      <h3 data-t="groupYear"></h3>
+      <div class="modes">
+        <button class="mode" data-mode="daily" disabled><b>Daily</b><small id="dailyInfo"></small><span id="dailyScore" hidden></span><span id="dailyTimer" hidden></span></button>
+        <button class="mode" data-mode="global" disabled><b>Global</b><small data-t="globalInfo"></small></button>
+        <button class="mode" data-mode="suomi" disabled><b>Suomi</b><small id="suomiInfo"></small></button>
+      </div>
+    </div>
+    <div class="group alt">
+      <h3 data-t="groupSong"></h3>
+      <div class="modes">
+        <button class="mode" data-mode="video" disabled><b data-t="videoName"></b><small data-t="videoInfo"></small></button>
+      </div>
+    </div>
+  </section>
+
+  <section id="guessView" class="dock" hidden>
+    <output id="yearOut"></output>
+    <input id="yearSlider" type="range" step="1" data-t-aria="year">
+  </section>
+
+  <section id="songView" class="dock" hidden>
+    <ol id="tries"></ol>
+    <form id="songForm" autocomplete="off">
+      <div class="search">
+        <ul id="suggest" hidden></ul>
+        <input id="songInput" type="text" data-t-ph="songPh" data-t-aria="guess" spellcheck="false">
+      </div>
+      <span id="triesLeft"></span>
+    </form>
+    <div id="songAnswer" hidden>
+      <div id="songVerdict"></div>
+      <strong id="songTitle"></strong>
+      <span id="songArtist"></span>
+      <b id="songPoints"></b>
+      <button id="songNext" class="rv-btn" type="button"></button>
+    </div>
+  </section>
+
+  <div id="failBox" role="alert" hidden>
+    <svg class="fail-icon" viewBox="0 0 96 72" aria-hidden="true">
+      <rect x="4" y="6" width="88" height="60" rx="12" fill="none" stroke="currentColor" stroke-width="5"/>
+      <path d="M40 24v24l20-12z" fill="currentColor"/>
+      <path d="M14 66L82 6" stroke="var(--miss)" stroke-width="6" stroke-linecap="round"/>
+    </svg>
+    <strong data-t="failTitle"></strong>
+    <p class="hint" data-t="failAdblock"></p>
+    <div class="fail-actions">
+      <a id="ytLink" class="ghost" target="_blank" rel="noopener" data-t="openBrowser"></a>
+      <button id="retryBtn" class="ghost" data-t="retry"></button>
+    </div>
+  </div>
+
+  <div id="roundCard" hidden aria-live="polite"></div>
+
+  <div id="dots" hidden aria-hidden="true"></div>
+
+  <section id="resultView" class="reveal" hidden></section>
+
+  <section id="endView" class="card center" hidden>
+    <h2 id="endTitle"></h2>
+    <div id="endScore" class="big"></div>
+    <p id="endBest" class="sub"></p>
+    <ol id="endList"></ol>
+    <div class="end-actions">
+      <button id="againBtn" class="primary" data-t="again"></button>
+      <button id="menuBtn" class="primary" data-t="menu"></button>
+    </div>
+  </section>
+
+  <script src="i18n.js"></script>
+  <script src="songs.js"></script>
+  <script src="songs-fi.js"></script>
+  <script src="songs-wd.js"></script>
+  <script src="songs-index.js"></script>
+  <script src="sfx.js"></script>
+  <script src="fx.js"></script>
+  <script src="game.js"></script>
+  <script src="https://www.youtube.com/iframe_api"></script>
+</body>
+</html>

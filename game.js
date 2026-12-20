@@ -31,8 +31,7 @@
 
   let modeId = "global";
   let mode = MODES.global;
-  let order = [];
-  let pos = 0;
+  let draw = () => null;
   let round = 0;
   let total = 0;
   let current = null;
@@ -180,7 +179,7 @@
     }
     setTimeout(() => {
       if (!inRound()) return;
-      current = order[pos++ % order.length];
+      current = draw();
       loadSong(current);
     }, [1000, 2500, 5000][errors - 1]);
   }
@@ -301,34 +300,49 @@
 
   // arvonta: vuosikymmen, artisti, biisi
   const artistKey = (song) => song.artist.split(/,| & | x | feat/i)[0].trim().toLowerCase();
+  const LIGHT = new Set(window.SONG_EN || []);
+  const weightOf = (song) => (song.pack === "suomi" && LIGHT.has(song.id) ? 0.35 : 1);
+
   function balanced(pool, rnd = Math.random) {
     const decades = new Map();
     for (const song of shuffle(pool, rnd)) {
       const dec = Math.floor(song.year / 10);
-      if (!decades.has(dec)) decades.set(dec, { artists: new Map(), left: 0 });
+      if (!decades.has(dec)) decades.set(dec, { artists: new Map(), left: 0, weight: 0 });
       const d = decades.get(dec);
       const key = artistKey(song);
-      if (!d.artists.has(key)) d.artists.set(key, []);
-      d.artists.get(key).push(song);
+      if (!d.artists.has(key)) d.artists.set(key, { songs: [], sum: 0 });
+      const a = d.artists.get(key);
+      a.songs.push(song);
+      a.sum += weightOf(song);
       d.left++;
     }
+    const share = (a) => a.sum / a.songs.length;
+    for (const d of decades.values()) for (const a of d.artists.values()) d.weight += share(a);
     const weighted = (keys, weight) => {
       const w = keys.map(weight);
       let r = rnd() * w.reduce((x, y) => x + y, 0);
       for (let i = 0; i < keys.length; i++) if ((r -= w[i]) <= 0) return keys[i];
       return keys[keys.length - 1];
     };
-    const out = [];
-    while (decades.size) {
-      const dec = weighted([...decades.keys()], (k) => decades.get(k).artists.size);
+    return () => {
+      if (!decades.size) return null;
+      const dec = weighted([...decades.keys()], (k) => Math.max(0, decades.get(k).weight));
       const d = decades.get(dec);
-      const key = weighted([...d.artists.keys()], (k) => Math.sqrt(d.artists.get(k).length));
-      const songs = d.artists.get(key);
-      out.push(songs.pop());
-      if (!songs.length) d.artists.delete(key);
+      const key = weighted([...d.artists.keys()], (k) => Math.sqrt(d.artists.get(k).songs.length) * share(d.artists.get(k)));
+      const a = d.artists.get(key);
+      d.weight -= share(a);
+      const song = a.songs.pop();
+      a.sum -= weightOf(song);
+      if (a.songs.length) d.weight += share(a);
+      else d.artists.delete(key);
       if (!--d.left) decades.delete(dec);
-    }
-    return out;
+      return song;
+    };
+  }
+
+  function drawer(pool, rnd) {
+    let next = balanced(pool, rnd);
+    return () => next() || (next = balanced(pool, rnd))();
   }
 
   function startGame(id) {
@@ -339,11 +353,10 @@
     window.SFX?.demo(0);
     modeId = id;
     mode = MODES[id];
-    order =
+    draw =
       id === "daily"
-        ? balanced(pool.slice().sort((a, b) => (a.id < b.id ? -1 : 1)), seeded(`vuosikerta-${today()}`))
-        : balanced(pool);
-    pos = 0;
+        ? drawer(pool.slice().sort((a, b) => (a.id < b.id ? -1 : 1)), seeded(`vuosikerta-${today()}`))
+        : drawer(pool);
     round = 0;
     total = 0;
     history = [];
@@ -356,7 +369,7 @@
     roundCard();
     silent = mode.type === "song";
     document.body.classList.toggle("blurred", silent);
-    activate(order[pos++ % order.length]);
+    activate(draw());
     updateHud();
     if (mode.type === "song") {
       setupSong();
